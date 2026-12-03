@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Emergency Alerts History - GuardianCare AI{% endblock %}
+{% block page_title %}Emergency Alerts & Dispatch Log{% endblock %}
+
+{% block content %}
+<div class="card-custom">
+    <div class="card-custom-header">
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-bell-fill text-danger me-2"></i> All Triggered Alerts</h5>
+        <span class="badge bg-danger">{{ alerts|length }} Total Incidents</span>
+    </div>
+    <div class="card-custom-body p-0">
+        {% if alerts %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Alert Type</th>
+                        <th>Severity</th>
+                        <th>Details</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th>Triggered At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in alerts %}
+                    <tr>
+                        <td class="fw-bold text-muted">#{{ a.id }}</td>
+                        <td>
+                            <span class="badge {% if a.alert_type == 'SOS Button' %}bg-danger{% elif a.alert_type == 'Voice Emergency' %}bg-warning text-dark{% else %}bg-primary{% endif %}">
+                                {{ a.alert_type }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge {% if a.severity == 'Critical' %}bg-danger{% elif a.severity == 'High' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ a.severity }}
+                            </span>
+                        </td>
+                        <td class="text-dark">{{ a.message }}</td>
+                        <td class="text-muted small">{{ a.location }}</td>
+                        <td>
+                            <span class="badge {% if a.status == 'Active' %}bg-danger{% elif a.status == 'Acknowledged' %}bg-info text-dark{% else %}bg-success{% endif %}">
+                                {{ a.status }}
+                            </span>
+                        </td>
+                        <td class="text-muted small">{{ a.created_at }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-5 text-center text-muted">
+            <i class="bi bi-shield-check text-success fs-1 d-block mb-2"></i>
+            No emergency incidents recorded. Everything is tranquil and safe.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

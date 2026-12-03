@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}{{ elder.name }} - Health Dossier - GuardianCare AI{% endblock %}
+{% block page_title %}Elder Profile Dossier: {{ elder.name }}{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Bio Card -->
+    <div class="col-lg-4">
+        <div class="stat-card mb-4">
+            <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-person-badge text-primary me-2"></i> Profile & Medical Info</h5>
+            <div class="small">
+                <p class="mb-2"><strong>Name:</strong> {{ elder.name }}</p>
+                <p class="mb-2"><strong>Age:</strong> {{ elder.age }} years old</p>
+                <p class="mb-2"><strong>Blood Group:</strong> {{ elder.blood_group }}</p>
+                <p class="mb-2"><strong>Phone:</strong> <a href="tel:{{ elder.phone }}">{{ elder.phone or 'N/A' }}</a></p>
+                <p class="mb-2"><strong>Email:</strong> {{ elder.email }}</p>
+                <p class="mb-2"><strong>Emergency Contact:</strong> {{ elder.emergency_contact_name }} ({{ elder.emergency_contact_phone }})</p>
+                <p class="mb-2"><strong>Medical History:</strong> {{ elder.medical_history or 'None reported' }}</p>
+                <p class="mb-0"><strong>Known Allergies:</strong> {{ elder.allergies or 'None reported' }}</p>
+            </div>
+            <div class="mt-4 pt-3 border-top">
+                <a href="tel:{{ elder.phone }}" class="btn btn-primary w-100 rounded-pill fw-bold" style="background-color: #6b21a8; border-color: #6b21a8;">
+                    <i class="bi bi-telephone-fill me-1"></i> Call Senior Directly
+                </a>
+            </div>
+        </div>
+
+        <!-- Privacy Notification Banner -->
+        <div class="alert alert-secondary small">
+            <i class="bi bi-shield-lock-fill text-primary me-1"></i> <strong>Caregiver Privacy Protocol:</strong> In accordance with elder safety & privacy compliance, live camera streaming is restricted to the elder's personal browser. Only automated presence analysis and alerts are forwarded.
+        </div>
+    </div>
+
+    <!-- Health Telemetry Chart -->
+    <div class="col-lg-8">
+        <div class="card-custom mb-4">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-graph-up text-primary me-2"></i> Clinical Health Trends</h5>
+            </div>
+            <div class="card-custom-body">
+                <canvas id="caregiverElderChart" height="240"></canvas>
+            </div>
+        </div>
+
+        <!-- AI Risk Evaluations -->
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-cpu text-primary me-2"></i> AI Health Risk Predictions</h5>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if risks %}
+                <ul class="list-group list-group-flush">
+                    {% for r in risks %}
+                    <li class="list-group-item p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge {% if r.risk_level == 'High Risk' %}bg-danger{% elif r.risk_level == 'Medium Risk' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                {{ r.risk_level }} (Score: {{ r.risk_score }}%)
+                            </span>
+                            <small class="text-muted">{{ r.evaluated_at }}</small>
+                        </div>
+                        <div class="small text-secondary mb-1">
+                            <strong>Recorded:</strong> BP {{ r.systolic_bp }}/{{ r.diastolic_bp }} mmHg &bull; Glucose: {{ r.blood_sugar }} mg/dL &bull; Pulse: {{ r.pulse_rate }} bpm
+                        </div>
+                        <div class="small text-dark fw-semibold">
+                            {{ r.recommendations }}
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">No clinical risk calculations logged yet.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Medicine History & Scanned OCR Verifications -->
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-capsule-pill text-primary me-2"></i> Prescriptions & Adherence</h5>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if medicines %}
+                <ul class="list-group list-group-flush">
+                    {% for m in medicines %}
+                    <li class="list-group-item p-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="fw-bold text-dark">{{ m.medicine_name }}</span>
+                            <div class="small text-muted">{{ m.schedule_time }} &bull; {{ m.dosage }} &bull; {{ m.frequency }}</div>
+                        </div>
+                        <span class="badge {% if m.last_status == 'Taken' %}bg-success{% elif m.last_status == 'Missed' %}bg-danger{% else %}bg-secondary{% endif %}">
+                            {{ m.last_status }}
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">No medicines logged.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-camera text-primary me-2"></i> AI Medicine Scans & OCR History</h5>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if scans %}
+                <ul class="list-group list-group-flush">
+                    {% for s in scans %}
+                    <li class="list-group-item p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge {% if s.status == 'Correct Medicine' %}bg-success{% elif s.status == 'Wrong Medicine' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                {{ s.status }}
+                            </span>
+                            <small class="text-muted">{{ s.scanned_at }}</small>
+                        </div>
+                        <div class="small text-dark">
+                            <strong>Prescription:</strong> {{ s.scheduled_name or 'Unspecified' }} | <strong>Detected:</strong> {{ s.detected_medicine }} ({{ (s.confidence_score * 100)|round(0)|int }}%)
+                        </div>
+                        {% if s.warning_message %}
+                        <div class="alert alert-danger py-1 px-2 small mt-1 mb-0">{{ s.warning_message }}</div>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">No scans available.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const ctx = document.getElementById('caregiverElderChart');
+    if (ctx) {
+        fetch("{{ url_for('elder.vitals_chart_data') }}?elder_id={{ elder.id }}")
+        .then(r => r.json())
+        .then(data => {
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [
+                        { label: 'Systolic BP', data: data.systolic, borderColor: '#ef4444', tension: 0.3 },
+                        { label: 'Diastolic BP', data: data.diastolic, borderColor: '#f97316', borderDash: [4, 4], tension: 0.3 },
+                        { label: 'Blood Sugar', data: data.sugar, borderColor: '#8b5cf6', tension: 0.3 },
+                        { label: 'Pulse Rate', data: data.pulse, borderColor: '#10b981', tension: 0.3 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        });
+    }
+</script>
+{% endblock %}

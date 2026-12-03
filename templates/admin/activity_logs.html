@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}System Activity Logs - GuardianCare AI{% endblock %}
+{% block page_title %}Security & Operational Activity Logs{% endblock %}
+
+{% block content %}
+<div class="card-custom">
+    <div class="card-custom-header">
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-shield-shaded text-primary me-2"></i> Comprehensive Audit Trail</h5>
+    </div>
+    <div class="card-custom-body p-0">
+        {% if logs %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Details</th>
+                        <th>IP Address</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in logs %}
+                    <tr>
+                        <td class="small text-muted">{{ l.created_at }}</td>
+                        <td class="fw-semibold text-dark">
+                            {{ l.user_name or 'System / Unauthenticated' }}
+                            {% if l.user_email %}<small class="text-muted d-block">{{ l.user_email }}</small>{% endif %}
+                        </td>
+                        <td><span class="badge bg-light text-dark border">{{ l.action }}</span></td>
+                        <td class="text-secondary small">{{ l.details }}</td>
+                        <td class="small font-monospace text-muted">{{ l.ip_address }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-5 text-center text-muted">No audit activities logged yet.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
