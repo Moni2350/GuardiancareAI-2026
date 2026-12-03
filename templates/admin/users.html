@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}User Management - GuardianCare AI{% endblock %}
+{% block page_title %}User Accounts & Access Control{% endblock %}
+
+{% block content %}
+<div class="card-custom">
+    <div class="card-custom-header">
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-people text-primary me-2"></i> All Registered Platform Users</h5>
+        <span class="badge bg-primary">{{ users|length }} Total Users</span>
+    </div>
+    <div class="card-custom-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>User Name</th>
+                        <th>Email & Phone</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td class="text-muted fw-bold">#{{ u.id }}</td>
+                        <td class="fw-bold text-dark">{{ u.name }}</td>
+                        <td>
+                            <div>{{ u.email }}</div>
+                            <small class="text-muted">{{ u.phone or 'No phone' }}</small>
+                        </td>
+                        <td>
+                            <span class="badge {% if u.role == 'admin' %}bg-dark{% elif u.role == 'caregiver' %}bg-info text-dark{% else %}bg-primary{% endif %} text-capitalize">
+                                {{ u.role }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if u.is_active == 1 %}
+                                <span class="badge bg-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-danger">Disabled</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ u.created_at }}</td>
+                        <td>
+                            {% if u.id != session.get('user_id') %}
+                            <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}">
+                                <button class="btn btn-sm {% if u.is_active == 1 %}btn-outline-danger{% else %}btn-outline-success{% endif %} rounded-pill">
+                                    {% if u.is_active == 1 %}Deactivate{% else %}Activate{% endif %}
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="small text-muted">Current Admin</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

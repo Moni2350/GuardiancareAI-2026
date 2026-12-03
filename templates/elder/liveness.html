@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}OpenCV Liveness & Inactivity Safeguard - GuardianCare AI{% endblock %}
+{% block page_title %}Real-time OpenCV Liveness & Fall Monitoring{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Camera Viewport & Detection -->
+    <div class="col-lg-8">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <div>
+                    <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-camera-video text-primary me-2"></i> Browser Webcam Live Monitor</h5>
+                    <small class="text-muted">OpenCV Face Presence & Motion Safeguard</small>
+                </div>
+                <span id="livenessStatusBadge" class="badge bg-secondary">Camera Inactive</span>
+            </div>
+            <div class="card-custom-body">
+                <!-- Video Box with Canvas Overlay -->
+                <div class="camera-container mb-3 position-relative border rounded-3 bg-black">
+                    <video id="liveVideo" autoplay playsinline muted style="width: 100%; display: block; border-radius: 8px;"></video>
+                    <canvas id="liveCanvas" class="position-absolute top-0 start-0 w-100 h-100" style="pointer-events: none;"></canvas>
+                    
+                    <div class="camera-overlay">
+                        <span class="badge bg-dark bg-opacity-75 text-white" id="fpsCounter">FPS: --</span>
+                        <span class="badge bg-danger bg-opacity-75 text-white" id="inactiveTimerBadge">Absence: 0s / {{ timeout }}s</span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary fw-bold" id="startLivenessBtn" style="background-color: #6b21a8; border-color: #6b21a8;">
+                            <i class="bi bi-play-circle me-1"></i> Start Liveness Monitor
+                        </button>
+                        <button class="btn btn-outline-danger fw-bold" id="stopLivenessBtn" disabled>
+                            <i class="bi bi-stop-circle me-1"></i> Stop Camera
+                        </button>
+                    </div>
+                    <div class="text-end">
+                        <span class="small text-muted d-block">Configured Timeout</span>
+                        <span class="fw-bold text-dark">{{ timeout }} seconds</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Telemetry & Status Info -->
+    <div class="col-lg-4">
+        <!-- Live State Card -->
+        <div class="card-custom mb-4">
+            <div class="card-custom-header">
+                <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-activity text-primary me-2"></i> Monitor Status</h6>
+            </div>
+            <div class="card-custom-body">
+                <div class="mb-3">
+                    <small class="text-muted d-block">Face Detection State</small>
+                    <h5 class="fw-bold" id="faceDetectedText">Waiting...</h5>
+                </div>
+                <div class="mb-3">
+                    <small class="text-muted d-block">Consecutive Inactive Time</small>
+                    <div class="progress my-2" style="height: 10px;">
+                        <div id="inactivityProgressBar" class="progress-bar bg-success" style="width: 0%;"></div>
+                    </div>
+                    <span class="small fw-semibold" id="inactivitySecText">0.0 seconds</span>
+                </div>
+                <div class="alert alert-info py-2 small mb-0">
+                    <i class="bi bi-info-circle me-1"></i> Continuous face presence proves the elder is safe. If no face is detected for over <strong>{{ timeout }} seconds</strong>, emergency dispatch is triggered automatically.
+                </div>
+            </div>
+        </div>
+
+        <!-- Privacy Assurance Card -->
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-shield-lock-fill text-success me-2"></i> Privacy Guarantee</h6>
+            </div>
+            <div class="card-custom-body small text-muted">
+                <p class="mb-2"><strong>Zero Video Streaming:</strong> Video frames are analyzed locally in your browser and processed strictly for biometric presence detection.</p>
+                <p class="mb-0"><strong>Strict Access Control:</strong> Caregivers and administrators <em>cannot</em> view or access your live video feed at any time.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const video = document.getElementById('liveVideo');
+    const canvas = document.getElementById('liveCanvas');
+    const startBtn = document.getElementById('startLivenessBtn');
+    const stopBtn = document.getElementById('stopLivenessBtn');
+    const badgeEl = document.getElementById('livenessStatusBadge');
+    const faceTextEl = document.getElementById('faceDetectedText');
+    const timerBadge = document.getElementById('inactiveTimerBadge');
+    const progBar = document.getElementById('inactivityProgressBar');
+    const secText = document.getElementById('inactivitySecText');
+
+    let stream = null;
+    let monitorInterval = null;
+    let lastDetectedTimestamp = Date.now() / 1000;
+    const timeoutSec = {{ timeout }};
+
+    // Off-screen canvas for frame capture
+    const captureCanvas = document.createElement('canvas');
+
+    startBtn.addEventListener('click', async () => {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                audio: false
+            });
+            video.srcObject = stream;
+            badgeEl.className = 'badge bg-success';
+            badgeEl.innerText = 'Monitoring Active';
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            lastDetectedTimestamp = Date.now() / 1000;
+
+            // Start cyclic frame transmission to OpenCV backend
+            monitorInterval = setInterval(processFrame, 2000);
+        } catch (err) {
+            alert("Could not access webcam: " + err.message);
+        }
+    });
+
+    stopBtn.addEventListener('click', () => {
+        if (stream) {
+            stream.getTracks().forEach(t => t.stop());
+        }
+        clearInterval(monitorInterval);
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        badgeEl.className = 'badge bg-secondary';
+        badgeEl.innerText = 'Camera Inactive';
+        faceTextEl.innerText = 'Stopped';
+    });
+
+    async function processFrame() {
+        if (!video.videoWidth) return;
+
+        captureCanvas.width = 320;
+        captureCanvas.height = 240;
+        const ctx = captureCanvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
+        const frameB64 = captureCanvas.toDataURL('image/jpeg', 0.6);
+
+        try {
+            const resp = await fetch("{{ url_for('elder.process_liveness_frame') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    frame: frameB64,
+                    last_detected: lastDetectedTimestamp,
+                    timeout: timeoutSec
+                })
+            });
+
+            const data = await resp.json();
+            lastDetectedTimestamp = data.last_active_timestamp;
+
+            // Draw bounding boxes on canvas
+            canvas.width = video.clientWidth;
+            canvas.height = video.clientHeight;
+            const liveCtx = canvas.getContext('2d');
+            liveCtx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (data.face_detected) {
+                faceTextEl.innerHTML = '<span class="text-success"><i class="bi bi-person-check-fill"></i> Face Active in Frame</span>';
+                timerBadge.innerText = `Absence: 0s / ${timeoutSec}s`;
+                progBar.style.width = '0%';
+                progBar.className = 'progress-bar bg-success';
+                secText.innerText = '0.0s inactive';
+
+                // Scale boxes
+                const scaleX = canvas.width / 320;
+                const scaleY = canvas.height / 240;
+                liveCtx.strokeStyle = '#10b981';
+                liveCtx.lineWidth = 3;
+                data.boxes.forEach(b => {
+                    liveCtx.strokeRect(b[0] * scaleX, b[1] * scaleY, b[2] * scaleX, b[3] * scaleY);
+                });
+            } else {
+                faceTextEl.innerHTML = `<span class="text-warning"><i class="bi bi-person-x"></i> Face Not Visible</span>`;
+                const inactive = data.seconds_inactive;
+                timerBadge.innerText = `Absence: ${inactive}s / ${timeoutSec}s`;
+                secText.innerText = `${inactive}s inactive`;
+
+                const pct = Math.min((inactive / timeoutSec) * 100, 100);
+                progBar.style.width = pct + '%';
+                if (pct > 70) {
+                    progBar.className = 'progress-bar bg-danger';
+                } else {
+                    progBar.className = 'progress-bar bg-warning';
+                }
+
+                if (data.inactivity_alert) {
+                    badgeEl.className = 'badge bg-danger';
+                    badgeEl.innerText = '🚨 INACTIVITY ALARM TRIGGERED!';
+                }
+            }
+
+        } catch (err) {
+            console.error("Liveness error:", err);
+        }
+    }
+</script>
+{% endblock %}

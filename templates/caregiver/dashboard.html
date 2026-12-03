@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Caregiver Portal - GuardianCare AI{% endblock %}
+{% block page_title %}Family & Caregiver Remote Oversight Portal{% endblock %}
+
+{% block content %}
+<!-- Top Metrics Row -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted fw-semibold">Assigned Elders</span>
+                <span class="stat-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-people-fill"></i></span>
+            </div>
+            <h3 class="fw-bold mb-0 text-dark">{{ elders|length }}</h3>
+            <small class="text-muted">Under active real-time care</small>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted fw-semibold">Active Incidents</span>
+                <span class="stat-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-exclamation-triangle-fill"></i></span>
+            </div>
+            <h3 class="fw-bold mb-0 text-danger">{{ alerts|length }}</h3>
+            <small class="text-muted">Requires caregiver attention</small>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted fw-semibold">Scheduled Doses</span>
+                <span class="stat-icon bg-success bg-opacity-10 text-success"><i class="bi bi-capsule"></i></span>
+            </div>
+            <h3 class="fw-bold mb-0 text-dark">{{ adherence|length }}</h3>
+            <small class="text-muted">Monitored today across seniors</small>
+        </div>
+    </div>
+</div>
+
+<!-- Active Emergency Alerts -->
+{% if alerts %}
+<div class="card-custom border-danger mb-4">
+    <div class="card-custom-header bg-danger text-white">
+        <h5 class="fw-bold mb-0"><i class="bi bi-broadcast-pin me-2"></i> Immediate Emergency Actions Required</h5>
+        <span class="badge bg-white text-danger fw-bold">Live Alert</span>
+    </div>
+    <div class="card-custom-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Elder</th>
+                        <th>Alert Type</th>
+                        <th>Details</th>
+                        <th>Location</th>
+                        <th>Time</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in alerts %}
+                    <tr>
+                        <td class="fw-bold text-dark">
+                            {{ a.elder_name }}
+                            <div class="small text-muted"><a href="tel:{{ a.elder_phone }}" class="text-decoration-none"><i class="bi bi-telephone"></i> {{ a.elder_phone }}</a></div>
+                        </td>
+                        <td><span class="badge bg-danger">{{ a.alert_type }}</span></td>
+                        <td>{{ a.message }}</td>
+                        <td>{{ a.location }}</td>
+                        <td class="small text-muted">{{ a.created_at }}</td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                {% if a.status == 'Active' %}
+                                <form method="POST" action="{{ url_for('caregiver.acknowledge_alert', alert_id=a.id) }}">
+                                    <button class="btn btn-warning btn-sm fw-semibold">Acknowledge</button>
+                                </form>
+                                {% endif %}
+                                <form method="POST" action="{{ url_for('caregiver.resolve_alert', alert_id=a.id) }}">
+                                    <button class="btn btn-success btn-sm fw-semibold">Resolve</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Monitored Elders Directory -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-person-lines-fill text-primary me-2"></i> Monitored Seniors Status</h5>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if elders %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Name & Age</th>
+                                <th>Contact</th>
+                                <th>AI Risk Level</th>
+                                <th>Active Incidents</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for e in elders %}
+                            <tr>
+                                <td>
+                                    <div class="fw-bold text-dark">{{ e.name }}</div>
+                                    <small class="text-muted">{{ e.age }} yrs &bull; Blood: {{ e.blood_group }}</small>
+                                </td>
+                                <td>
+                                    <div><a href="tel:{{ e.phone }}" class="text-decoration-none text-dark"><i class="bi bi-phone"></i> {{ e.phone or 'N/A' }}</a></div>
+                                    <small class="text-muted">{{ e.email }}</small>
+                                </td>
+                                <td>
+                                    {% if e.latest_risk == 'High Risk' %}
+                                        <span class="badge bg-danger">High Risk</span>
+                                    {% elif e.latest_risk == 'Medium Risk' %}
+                                        <span class="badge bg-warning text-dark">Medium Risk</span>
+                                    {% elif e.latest_risk == 'Low Risk' %}
+                                        <span class="badge bg-success">Low Risk</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Not evaluated</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if e.active_alerts > 0 %}
+                                        <span class="badge bg-danger">{{ e.active_alerts }} Active</span>
+                                    {% else %}
+                                        <span class="badge bg-success">Normal</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('caregiver.elder_details', elder_id=e.id) }}" class="btn btn-outline-primary btn-sm rounded-pill">
+                                        View Full Dossier <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-5 text-center text-muted">
+                    <i class="bi bi-info-circle fs-2 d-block mb-2 text-primary"></i>
+                    No elders currently linked to your caregiver account. 
+                    <p class="small">Ask the senior to select your name in their <strong>Profile & Contacts</strong> page.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Medicine Adherence Quick Watch -->
+    <div class="col-lg-4">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-check2-square text-primary me-2"></i> Medicine Adherence</h5>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if adherence %}
+                <ul class="list-group list-group-flush">
+                    {% for m in adherence %}
+                    <li class="list-group-item p-3">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <span class="fw-bold text-dark">{{ m.medicine_name }}</span>
+                                <div class="small text-muted">{{ m.elder_name }} &bull; {{ m.schedule_time }}</div>
+                            </div>
+                            <span class="badge {% if m.last_status == 'Taken' %}bg-success{% elif m.last_status == 'Missed' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                {{ m.last_status }}
+                            </span>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">No scheduled medicines today.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

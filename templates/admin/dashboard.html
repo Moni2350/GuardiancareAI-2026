@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Overview - GuardianCare AI{% endblock %}
+{% block page_title %}System Administration & Operational Analytics{% endblock %}
+
+{% block content %}
+<!-- Top KPIs -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted fw-semibold">Elders Enrolled</span>
+                <span class="stat-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-person-heart"></i></span>
+            </div>
+            <h3 class="fw-bold mb-0 text-dark">{{ total_elders }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted fw-semibold">Caregivers</span>
+                <span class="stat-icon bg-info bg-opacity-10 text-info"><i class="bi bi-people"></i></span>
+            </div>
+            <h3 class="fw-bold mb-0 text-dark">{{ total_caregivers }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted fw-semibold">Active Incidents</span>
+                <span class="stat-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-exclamation-triangle"></i></span>
+            </div>
+            <h3 class="fw-bold mb-0 text-danger">{{ active_alerts_count }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted fw-semibold">AI Verifications</span>
+                <span class="stat-icon bg-success bg-opacity-10 text-success"><i class="bi bi-cpu"></i></span>
+            </div>
+            <h3 class="fw-bold mb-0 text-dark">{{ total_scans }}</h3>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Alerts & Activity Logs -->
+<div class="row g-4">
+    <!-- Critical Alerts -->
+    <div class="col-lg-6">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-bell-fill text-danger me-2"></i> Real-time Incident Feed</h5>
+                <a href="{{ url_for('admin.alerts') }}" class="btn btn-sm btn-outline-danger rounded-pill">Manage Alerts</a>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if recent_alerts %}
+                <ul class="list-group list-group-flush">
+                    {% for a in recent_alerts %}
+                    <li class="list-group-item p-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="fw-bold text-dark">{{ a.elder_name }}</span> &bull; 
+                            <span class="badge {% if a.severity == 'Critical' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ a.alert_type }}</span>
+                            <div class="small text-secondary">{{ a.message }}</div>
+                            <div class="small text-muted" style="font-size: 0.75rem;">{{ a.created_at }}</div>
+                        </div>
+                        <span class="badge {% if a.status == 'Active' %}bg-danger{% elif a.status == 'Acknowledged' %}bg-info text-dark{% else %}bg-success{% endif %}">
+                            {{ a.status }}
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">No emergency alerts on record.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- System Audit Activity Logs -->
+    <div class="col-lg-6">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-journal-check text-primary me-2"></i> Audit & Activity Trail</h5>
+                <a href="{{ url_for('admin.activity_logs') }}" class="btn btn-sm btn-outline-primary rounded-pill">All Logs</a>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if recent_logs %}
+                <ul class="list-group list-group-flush">
+                    {% for l in recent_logs %}
+                    <li class="list-group-item p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold text-dark">{{ l.action }}</span>
+                            <span class="small text-muted">{{ l.created_at }}</span>
+                        </div>
+                        <div class="small text-secondary">{{ l.details }}</div>
+                        <div class="small text-muted" style="font-size: 0.75rem;">User: {{ l.user_name or 'System' }} ({{ l.ip_address }})</div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">No recent activities.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

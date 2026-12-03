@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}GuardianCare AI - Intelligent Elderly Care & Emergency Monitoring{% endblock %}</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    {% block layout %}
+    <div class="app-wrapper">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <i class="bi bi-shield-heart-fill text-primary fs-3"></i>
+                <div>
+                    <span class="text-primary fw-bold">GuardianCare</span> <span class="badge bg-primary text-white fs-6">AI</span>
+                </div>
+            </div>
+
+            <div class="sidebar-nav">
+                {% if session.get('user_role') == 'elder' %}
+                    <a href="{{ url_for('elder.dashboard') }}" class="nav-link-custom {% if request.endpoint == 'elder.dashboard' %}active{% endif %}">
+                        <i class="bi bi-speedometer2"></i> Dashboard
+                    </a>
+                    <a href="{{ url_for('elder.vitals') }}" class="nav-link-custom {% if request.endpoint == 'elder.vitals' %}active{% endif %}">
+                        <i class="bi bi-heart-pulse"></i> Health Vitals
+                    </a>
+                    <a href="{{ url_for('elder.medicines') }}" class="nav-link-custom {% if request.endpoint == 'elder.medicines' %}active{% endif %}">
+                        <i class="bi bi-capsule"></i> Medicine AI Scan
+                    </a>
+                    <a href="{{ url_for('elder.liveness') }}" class="nav-link-custom {% if request.endpoint == 'elder.liveness' %}active{% endif %}">
+                        <i class="bi bi-camera-video"></i> Liveness Guard
+                    </a>
+                    <a href="{{ url_for('elder.alerts') }}" class="nav-link-custom {% if request.endpoint == 'elder.alerts' %}active{% endif %}">
+                        <i class="bi bi-bell"></i> Emergency Alerts
+                    </a>
+                    <a href="{{ url_for('elder.notifications') }}" class="nav-link-custom {% if request.endpoint == 'elder.notifications' %}active{% endif %}">
+                        <i class="bi bi-inbox"></i> Notifications <span id="sidebarNotifBadge" class="badge bg-danger rounded-pill ms-auto d-none">0</span>
+                    </a>
+                    <a href="{{ url_for('elder.profile') }}" class="nav-link-custom {% if request.endpoint == 'elder.profile' %}active{% endif %}">
+                        <i class="bi bi-person-circle"></i> Profile & Contacts
+                    </a>
+                {% elif session.get('user_role') == 'caregiver' %}
+                    <a href="{{ url_for('caregiver.dashboard') }}" class="nav-link-custom {% if request.endpoint == 'caregiver.dashboard' %}active{% endif %}">
+                        <i class="bi bi-people-fill"></i> Elder Monitoring
+                    </a>
+                {% elif session.get('user_role') == 'admin' %}
+                    <a href="{{ url_for('admin.dashboard') }}" class="nav-link-custom {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+                        <i class="bi bi-sliders"></i> Admin Overview
+                    </a>
+                    <a href="{{ url_for('admin.users') }}" class="nav-link-custom {% if request.endpoint == 'admin.users' %}active{% endif %}">
+                        <i class="bi bi-person-badge"></i> User Management
+                    </a>
+                    <a href="{{ url_for('admin.alerts') }}" class="nav-link-custom {% if request.endpoint == 'admin.alerts' %}active{% endif %}">
+                        <i class="bi bi-exclamation-triangle"></i> Emergency Alerts
+                    </a>
+                    <a href="{{ url_for('admin.activity_logs') }}" class="nav-link-custom {% if request.endpoint == 'admin.activity_logs' %}active{% endif %}">
+                        <i class="bi bi-journal-text"></i> Audit Logs
+                    </a>
+                {% endif %}
+            </div>
+
+            <!-- User Info Footer -->
+            <div class="p-3 border-top bg-light">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="fw-semibold text-truncate" style="max-width: 140px;">{{ session.get('user_name', 'User') }}</div>
+                        <small class="badge bg-secondary text-capitalize">{{ session.get('user_role', 'guest') }}</small>
+                    </div>
+                    <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-danger btn-sm" title="Log out">
+                        <i class="bi bi-box-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Navbar -->
+            <header class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
+                <div class="d-flex align-items-center gap-3">
+                    <button class="btn btn-sm btn-outline-secondary d-lg-none" id="sidebarToggle">
+                        <i class="bi bi-list fs-5"></i>
+                    </button>
+                    <h4 class="mb-0 fw-bold text-dark">{% block page_title %}Dashboard{% endblock %}</h4>
+                </div>
+
+                <div class="d-flex align-items-center gap-3">
+                    {% if session.get('user_role') == 'elder' %}
+                    <button class="btn btn-danger btn-sm rounded-pill px-3 fw-bold d-flex align-items-center gap-1 shadow-sm" id="globalSosBtn">
+                        <i class="bi bi-exclamation-octagon-fill"></i> SOS Alert
+                    </button>
+                    {% endif %}
+                    
+                    <div class="text-muted small d-none d-sm-block">
+                        <i class="bi bi-clock me-1"></i> <span id="currentLiveClock"></span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Medicine Reminder Active Banner Container -->
+            <div id="medicineReminderAlertContainer"></div>
+
+            <!-- Flash alerts -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- Page Body -->
+            {% block content %}{% endblock %}
+
+            <footer class="mt-auto pt-4 text-center text-muted small border-top">
+                &copy; 2026 GuardianCare AI &bull; Intelligent Elderly Care & Emergency Monitoring System. All rights reserved.
+            </footer>
+        </main>
+    </div>
+    {% endblock %}
+
+    <!-- Global SOS Modal -->
+    <div class="modal fade" id="sosModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-danger">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i> Confirm Emergency SOS Broadcast</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center p-4">
+                    <p class="fs-5 text-dark fw-semibold mb-2">Are you in immediate need of assistance?</p>
+                    <p class="text-muted">This will immediately dispatch urgent alerts and emails to your designated family caregivers and healthcare providers.</p>
+                    <div class="mt-3">
+                        <button type="button" class="btn btn-secondary px-4 me-2" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-danger btn-lg px-4 fw-bold" id="confirmSosBtn">
+                            <i class="bi bi-broadcast me-2"></i> YES, SEND SOS NOW
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Realtime Clock
+        function updateClock() {
+            const el = document.getElementById('currentLiveClock');
+            if (el) {
+                const now = new Date();
+                el.innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Sidebar Mobile Toggle
+        const sidebarToggleBtn = document.getElementById('sidebarToggle');
+        const sidebar = document.getElementById('sidebar');
+        if (sidebarToggleBtn && sidebar) {
+            sidebarToggleBtn.addEventListener('click', () => {
+                sidebar.classList.toggle('open');
+            });
+        }
+
+        // Global SOS Trigger
+        const globalSosBtn = document.getElementById('globalSosBtn');
+        const confirmSosBtn = document.getElementById('confirmSosBtn');
+        if (globalSosBtn) {
+            globalSosBtn.addEventListener('click', () => {
+                const modal = new bootstrap.Modal(document.getElementById('sosModal'));
+                modal.show();
+            });
+        }
+        if (confirmSosBtn) {
+            confirmSosBtn.addEventListener('click', () => {
+                fetch("{{ url_for('elder.trigger_sos') }}", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        alert_type: 'SOS Button',
+                        details: 'Elder pressed manual emergency SOS alert.'
+                    })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    const modalEl = document.getElementById('sosModal');
+                    const modal = bootstrap.Modal.getInstance(modalEl);
+                    if (modal) modal.hide();
+                    alert(data.message || 'Emergency SOS dispatched successfully!');
+                    window.location.reload();
+                })
+                .catch(err => {
+                    alert('Error dispatching SOS: ' + err);
+                });
+            });
+        }
+
+        // =========================================================================
+        // AUTOMATIC MEDICINE REMINDER BACKGROUND ENGINE (Elder Role)
+        // =========================================================================
+        {% if session.get('user_role') == 'elder' %}
+        (function initMedicineReminderScheduler() {
+            const container = document.getElementById('medicineReminderAlertContainer');
+            const notifBadge = document.getElementById('sidebarNotifBadge');
+            const notifiedMap = new Set(); // Prevent duplicate popups within this session
+
+            // Audio chime for medicine alert
+            function playReminderChime() {
+                try {
+                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+                    osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.15); // A5
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.6);
+                } catch(e) {}
+            }
+
+            // Browser Notification
+            function showBrowserMedicineNotification(title, body) {
+                if ('Notification' in window) {
+                    if (Notification.permission === 'granted') {
+                        try {
+                            new Notification(title, {
+                                body: body,
+                                icon: '/static/favicon.ico',
+                                requireInteraction: true
+                            });
+                        } catch(e) {}
+                    } else if (Notification.permission === 'default') {
+                        Notification.requestPermission();
+                    }
+                }
+            }
+
+            // Show visible in-app reminder banner with Action button
+            function showInAppReminderBanner(med) {
+                const bannerId = `med-banner-${med.id}-${med.schedule_time.replace(':', '')}`;
+                if (document.getElementById(bannerId)) return; // already visible
+
+                const banner = document.createElement('div');
+                banner.id = bannerId;
+                banner.className = 'alert alert-warning border-2 border-warning shadow-lg rounded-4 p-3 mb-4 animate__animated animate__fadeInDown';
+                banner.style.backgroundColor = '#fffbeb';
+                banner.style.borderColor = '#f59e0b';
+                banner.innerHTML = `
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-circle bg-warning bg-opacity-25 text-warning p-2 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; min-width: 48px;">
+                                <i class="bi bi-capsule fs-3 text-dark"></i>
+                            </div>
+                            <div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-danger text-white">DUE NOW</span>
+                                    <h6 class="fw-bold mb-0 text-dark fs-5">${med.medicine_name} (${med.dosage})</h6>
+                                </div>
+                                <div class="text-secondary small mt-1">
+                                    <i class="bi bi-clock me-1"></i> Scheduled: <strong>${med.schedule_time}</strong> (${med.frequency}) &bull; ${med.instructions || 'Take as prescribed'}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button" class="btn btn-success fw-bold px-3 rounded-pill btn-take-med" data-id="${med.id}">
+                                <i class="bi bi-check2-circle me-1"></i> Mark Taken
+                            </button>
+                            <a href="{{ url_for('elder.medicines') }}" class="btn btn-outline-primary btn-sm rounded-pill fw-semibold">
+                                <i class="bi bi-camera me-1"></i> Verify Scan
+                            </a>
+                            <button type="button" class="btn-close ms-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    </div>
+                `;
+
+                if (container) {
+                    container.prepend(banner);
+                }
+
+                // Attach Take button click listener
+                banner.querySelector('.btn-take-med').addEventListener('click', function() {
+                    const reminderId = this.getAttribute('data-id');
+                    fetch(`/elder/medicines/mark-status/${reminderId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: 'Taken' })
+                    })
+                    .then(r => r.json())
+                    .then(() => {
+                        banner.classList.remove('alert-warning');
+                        banner.classList.add('alert-success');
+                        banner.innerHTML = `<i class="bi bi-check-circle-fill text-success me-2"></i> <strong>${med.medicine_name}</strong> marked as Taken! Good job!`;
+                        setTimeout(() => banner.remove(), 2500);
+                        // Refresh today's medicine items if present on dashboard
+                        const statusBadge = document.querySelector(`[data-med-status-badge="${reminderId}"]`);
+                        if (statusBadge) {
+                            statusBadge.className = 'badge bg-success';
+                            statusBadge.innerHTML = '<i class="bi bi-check2"></i> Taken';
+                        }
+                    });
+                });
+            }
+
+            // Poll check endpoint periodically
+            function runMedicineCheck() {
+                fetch("{{ url_for('elder.check_medicine_reminders') }}")
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) return;
+
+                    // Update sidebar unread notifications count
+                    if (notifBadge) {
+                        if (data.unread_notifications > 0) {
+                            notifBadge.innerText = data.unread_notifications;
+                            notifBadge.classList.remove('d-none');
+                        } else {
+                            notifBadge.classList.add('d-none');
+                        }
+                    }
+
+                    // Process due reminders
+                    if (data.due_reminders && data.due_reminders.length > 0) {
+                        data.due_reminders.forEach(med => {
+                            const uniqueKey = `${med.id}-${med.schedule_time}`;
+                            showInAppReminderBanner(med);
+
+                            if (!notifiedMap.has(uniqueKey)) {
+                                notifiedMap.add(uniqueKey);
+                                playReminderChime();
+                                showBrowserMedicineNotification(
+                                    `💊 Medicine Due: ${med.medicine_name}`,
+                                    `Time to take ${med.medicine_name} (${med.dosage}) scheduled for ${med.schedule_time}.`
+                                );
+                            }
+                        });
+                    }
+                })
+                .catch(err => {
+                    console.debug("Medicine reminder check interval:", err);
+                });
+            }
+
+            // Request browser notification permissions immediately if default
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission();
+            }
+
+            // Initial check + 10-second automatic polling
+            runMedicineCheck();
+            setInterval(runMedicineCheck, 10000);
+        })();
+        {% endif %}
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

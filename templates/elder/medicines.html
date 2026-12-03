@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block title %}AI Medicine Recognition - GuardianCare AI{% endblock %}
+{% block page_title %}AI Medicine Recognition & Adherence Safety{% endblock %}
+
+{% block extra_head %}
+<!-- Tesseract.js for high-accuracy client-side OCR fallback across all browsers and devices -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Camera AI Scanner Section -->
+    <div class="col-lg-7">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-camera text-primary me-2"></i> Browser Webcam Medicine Strip & Bottle Scanner</h5>
+                <span class="badge bg-primary">AI Computer Vision OCR</span>
+            </div>
+            <div class="card-custom-body">
+                <div class="camera-container mb-3 border rounded-3 position-relative bg-dark" style="min-height: 280px;">
+                    <video id="medicineVideo" autoplay playsinline muted style="width: 100%; border-radius: 8px;"></video>
+                    <canvas id="medicineCanvas" style="display: none;"></canvas>
+                    <div id="scanOverlayGuide" class="position-absolute top-50 start-50 translate-middle border border-warning border-2 rounded p-3 text-white text-center" style="width: 70%; pointer-events: none; background: rgba(0,0,0,0.3);">
+                        <i class="bi bi-aspect-ratio fs-3 d-block mb-1 text-warning"></i>
+                        <small>Align Medicine Name or Prescription Label Inside Box</small>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                        <select id="targetReminderSelect" class="form-select">
+                            <option value="">-- Choose Prescribed Medicine --</option>
+                            {% for m in reminders %}
+                            <option value="{{ m.id }}">{{ m.medicine_name }} ({{ m.schedule_time }} - {{ m.dosage }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-sm-6 d-flex gap-2">
+                        <button class="btn btn-outline-primary w-50" id="startMedCameraBtn">
+                            <i class="bi bi-camera-video"></i> Start Camera
+                        </button>
+                        <button class="btn btn-primary w-50 fw-bold" id="captureAndScanBtn" disabled style="background-color: #6b21a8; border-color: #6b21a8;">
+                            <i class="bi bi-upc-scan"></i> Scan & Verify
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Progress / Scanning State -->
+                <div id="ocrLoading" class="alert alert-info py-2 d-none align-items-center gap-2">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                    <span id="ocrStatusText">AI Scanning packaging text via Neural OCR...</span>
+                </div>
+
+                <!-- Recognition Result Card -->
+                <div id="scanResultBox" class="d-none mt-3 p-3 rounded-3 border">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0" id="resStatusTitle">Scan Result</h6>
+                        <span class="badge" id="resStatusBadge">Status</span>
+                    </div>
+                    <p class="mb-1" id="resDetectedText">Detected: </p>
+                    <div class="progress mb-2" style="height: 6px;">
+                        <div id="resConfidenceBar" class="progress-bar bg-success" style="width: 0%"></div>
+                    </div>
+                    <div class="small text-muted" id="resConfidenceText">Confidence: 0%</div>
+                    <div id="resWarningAlert" class="alert alert-danger mt-2 py-2 small d-none"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Reminder Form -->
+    <div class="col-lg-5">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-plus-circle text-primary me-2"></i> Add Prescribed Medicine</h5>
+            </div>
+            <div class="card-custom-body">
+                <form method="POST" action="{{ url_for('elder.add_medicine') }}">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary">Medicine Name</label>
+                        <input type="text" name="medicine_name" class="form-control" placeholder="e.g. Metformin 500mg, Aspirin..." required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold text-secondary">Dosage</label>
+                            <input type="text" name="dosage" class="form-control" placeholder="e.g. 1 Tablet" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold text-secondary">Schedule Time</label>
+                            <input type="time" name="schedule_time" class="form-control" value="09:00" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary">Frequency</label>
+                        <select name="frequency" class="form-select">
+                            <option value="Daily">Daily</option>
+                            <option value="Twice Daily">Twice Daily</option>
+                            <option value="Thrice Daily">Thrice Daily</option>
+                            <option value="Weekly">Weekly</option>
+                            <option value="As Needed">As Needed</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary">Instructions</label>
+                        <input type="text" name="instructions" class="form-control" placeholder="Take after meal with warm water">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 py-2 rounded-3 fw-bold" style="background-color: #6b21a8; border-color: #6b21a8;">
+                        Save Prescription
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scheduled Reminders & Verification Scan History -->
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-list-check text-primary me-2"></i> Active Prescriptions</h5>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if reminders %}
+                <ul class="list-group list-group-flush">
+                    {% for m in reminders %}
+                    <li class="list-group-item p-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="fw-bold text-dark">{{ m.medicine_name }}</span>
+                            <div class="small text-muted">{{ m.schedule_time }} &bull; {{ m.dosage }} &bull; {{ m.frequency }}</div>
+                            <div class="small text-secondary">{{ m.instructions }}</div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            {% if m.last_status == 'Taken' %}
+                                <span class="badge bg-success"><i class="bi bi-check2"></i> Taken</span>
+                            {% elif m.last_status == 'Due' %}
+                                <span class="badge bg-danger animate__animated animate__pulse animate__infinite"><i class="bi bi-exclamation-circle"></i> Due Now</span>
+                            {% elif m.last_status == 'Missed' %}
+                                <span class="badge bg-danger"><i class="bi bi-x-circle"></i> Missed</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Pending</span>
+                            {% endif %}
+                            {% if m.last_status != 'Taken' %}
+                            <form method="POST" action="{{ url_for('elder.mark_medicine_status', reminder_id=m.id) }}">
+                                <input type="hidden" name="status" value="Taken">
+                                <button class="btn btn-outline-success btn-sm rounded-pill">Take</button>
+                            </form>
+                            {% endif %}
+                            <form method="POST" action="{{ url_for('elder.delete_medicine', reminder_id=m.id) }}" onsubmit="return confirm('Remove reminder?');">
+                                <button class="btn btn-outline-danger btn-sm rounded-circle" title="Delete"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">No prescriptions saved yet.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Scanned History -->
+    <div class="col-lg-6">
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history text-primary me-2"></i> AI Verification History</h5>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if history %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Target / Scanned</th>
+                                <th>Result</th>
+                                <th>Confidence</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for h in history %}
+                            <tr>
+                                <td class="small">{{ h.scanned_at }}</td>
+                                <td>
+                                    <div class="fw-semibold text-dark">{{ h.scheduled_name or 'General Scan' }}</div>
+                                    <small class="text-muted">Detected: {{ h.detected_medicine }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge {% if h.status == 'Correct Medicine' %}bg-success{% elif h.status == 'Wrong Medicine' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                        {{ h.status }}
+                                    </span>
+                                </td>
+                                <td class="fw-bold">{{ (h.confidence_score * 100)|round(0)|int }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-muted">No medicine scans executed yet.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const video = document.getElementById('medicineVideo');
+    const canvas = document.getElementById('medicineCanvas');
+    const startBtn = document.getElementById('startMedCameraBtn');
+    const scanBtn = document.getElementById('captureAndScanBtn');
+    const targetSelect = document.getElementById('targetReminderSelect');
+    const loadingBox = document.getElementById('ocrLoading');
+    const statusText = document.getElementById('ocrStatusText');
+    const resultBox = document.getElementById('scanResultBox');
+
+    let stream = null;
+
+    startBtn.addEventListener('click', async () => {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+                audio: false
+            });
+            video.srcObject = stream;
+            scanBtn.disabled = false;
+            startBtn.innerHTML = '<i class="bi bi-camera-video-off"></i> Camera Live';
+            startBtn.classList.remove('btn-outline-primary');
+            startBtn.classList.add('btn-success');
+        } catch (err) {
+            alert("Camera access denied or unavailable: " + err.message);
+        }
+    });
+
+    scanBtn.addEventListener('click', async () => {
+        const reminderId = targetSelect.value;
+        if (!reminderId) {
+            alert("Please select which prescribed medicine you are scanning first!");
+            return;
+        }
+
+        // Capture frame to canvas
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg');
+
+        loadingBox.classList.remove('d-none');
+        loadingBox.classList.add('d-flex');
+        scanBtn.disabled = true;
+
+        try {
+            // Execute Tesseract client-side OCR for rapid high accuracy
+            statusText.innerText = "Analyzing text on packaging...";
+            const ocrResult = await Tesseract.recognize(dataUrl, 'eng');
+            const recognizedText = ocrResult.data.text || "";
+
+            statusText.innerText = "Cross-referencing prescription with AI backend...";
+            
+            // Transmit recognized OCR text and image to backend verification
+            const resp = await fetch("{{ url_for('elder.verify_medicine') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    reminder_id: reminderId,
+                    scanned_text: recognizedText,
+                    image_base64: dataUrl
+                })
+            });
+
+            const resData = await resp.json();
+            const r = resData.result;
+
+            // Render result
+            resultBox.classList.remove('d-none');
+            const titleEl = document.getElementById('resStatusTitle');
+            const badgeEl = document.getElementById('resStatusBadge');
+            const detectedEl = document.getElementById('resDetectedText');
+            const confBar = document.getElementById('resConfidenceBar');
+            const confText = document.getElementById('resConfidenceText');
+            const warnAlert = document.getElementById('resWarningAlert');
+
+            titleEl.innerText = r.status;
+            badgeEl.innerText = r.status;
+            detectedEl.innerHTML = `<strong>Detected:</strong> ${r.detected_medicine} (Scanned: <em>${recognizedText.substring(0, 80) || 'No text'}...</em>)`;
+            const confPct = Math.round(r.confidence_score * 100);
+            confBar.style.width = confPct + '%';
+            confText.innerText = `Confidence: ${confPct}%`;
+
+            if (r.status === 'Correct Medicine') {
+                resultBox.className = 'mt-3 p-3 rounded-3 border border-success bg-success bg-opacity-10';
+                badgeEl.className = 'badge bg-success';
+                confBar.className = 'progress-bar bg-success';
+                warnAlert.classList.add('d-none');
+            } else if (r.status === 'Wrong Medicine') {
+                resultBox.className = 'mt-3 p-3 rounded-3 border border-danger bg-danger bg-opacity-10';
+                badgeEl.className = 'badge bg-danger';
+                confBar.className = 'progress-bar bg-danger';
+                warnAlert.innerText = r.warning_message;
+                warnAlert.classList.remove('d-none');
+            } else {
+                resultBox.className = 'mt-3 p-3 rounded-3 border border-warning bg-warning bg-opacity-10';
+                badgeEl.className = 'badge bg-warning text-dark';
+                confBar.className = 'progress-bar bg-warning';
+                warnAlert.innerText = r.warning_message;
+                warnAlert.classList.remove('d-none');
+            }
+
+        } catch (err) {
+            alert("Error analyzing medicine: " + err.message);
+        } finally {
+            loadingBox.classList.add('d-none');
+            loadingBox.classList.remove('d-flex');
+            scanBtn.disabled = false;
+        }
+    });
+</script>
+{% endblock %}
