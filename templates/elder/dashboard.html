@@ -1,0 +1,584 @@
+{% extends "base.html" %}
+
+{% block title %}Elder Dashboard - GuardianCare AI{% endblock %}
+{% block page_title %}Elder Care & Safety Center{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Big SOS Hero Banner -->
+    <div class="col-12">
+        <div class="card border-0 rounded-4 p-4 text-white shadow" style="background: linear-gradient(135deg, #4c1d95 0%, #7c3aed 100%);">
+            <div class="row align-items-center">
+                <div class="col-lg-8">
+                    <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold mb-2">
+                        <i class="bi bi-shield-check me-1"></i> Live Guardian Protection Active
+                    </span>
+                    <h2 class="fw-bold mb-1">Hello, {{ user.name }}!</h2>
+                    <p class="mb-3 text-light opacity-90">
+                        Need immediate help? Press the emergency button below or clearly say <strong class="text-warning">"Help"</strong> or <strong class="text-warning">"Emergency"</strong>.
+                    </p>
+                    <div class="d-flex flex-wrap gap-3">
+                        <button class="btn btn-sos" id="dashSosBtn">
+                            <i class="bi bi-exclamation-octagon-fill fs-4"></i> EMERGENCY SOS
+                        </button>
+                        <a href="tel:{{ user.emergency_contact_phone or '911' }}" class="btn btn-light btn-lg rounded-pill fw-bold px-4 text-dark d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-telephone-fill text-success"></i> Call {{ user.emergency_contact_name or 'Family/911' }}
+                        </a>
+                    </div>
+                </div>
+                <div class="col-lg-4 text-center mt-4 mt-lg-0">
+                    <!-- Real-time Voice Listener Card -->
+                    <div class="bg-white bg-opacity-10 p-3 rounded-4 backdrop-blur border border-white border-opacity-25">
+                        <h6 class="fw-bold text-white mb-2"><i class="bi bi-mic-fill text-warning me-1"></i> Voice Distress Guard</h6>
+                        <div class="voice-wave mb-2" id="voiceWaveIndicator">
+                            <i class="bi bi-mic-fill"></i>
+                        </div>
+                        <div id="voiceStatusBadge" class="badge bg-light text-dark mb-2">Listening Inactive</div>
+                        <div class="small text-light opacity-75" id="transcriptDisplay">Click to start speech listener</div>
+                        <button class="btn btn-sm btn-outline-light rounded-pill mt-2 w-100" id="toggleVoiceBtn">
+                            <i class="bi bi-broadcast"></i> Start Voice Detection
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Vitals & AI Risk Row -->
+<div class="row g-4 mb-4">
+    <!-- AI Risk Level Widget -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted fw-semibold">AI Clinical Risk</span>
+                <i class="bi bi-cpu fs-4 text-primary"></i>
+            </div>
+            {% if risk %}
+                <div class="d-flex align-items-baseline gap-2 mb-2">
+                    <span class="fs-2 fw-bold text-dark">{{ risk.risk_level }}</span>
+                    <span class="badge bg-secondary">{{ risk.risk_score }}%</span>
+                </div>
+                <div class="alert {% if risk.risk_level == 'High Risk' %}alert-danger{% elif risk.risk_level == 'Medium Risk' %}alert-warning{% else %}alert-success{% endif %} p-2 small mb-0 rounded-3">
+                    {{ risk.recommendations.split('\n')[0] }}
+                </div>
+            {% else %}
+                <div class="fs-4 fw-bold text-muted mb-2">No Risk Data</div>
+                <p class="small text-muted mb-0">Record your first health vitals below to generate clinical prediction.</p>
+            {% endif %}
+            <div class="mt-3">
+                <a href="{{ url_for('elder.vitals') }}" class="btn btn-sm btn-outline-primary w-100 rounded-pill">
+                    Update Health Vitals <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Blood Pressure Widget -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted fw-semibold">Blood Pressure</span>
+                <span class="stat-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-heart-pulse-fill"></i></span>
+            </div>
+            <div class="d-flex align-items-baseline gap-2 mb-1">
+                <span class="fs-2 fw-bold text-dark">{{ vitals.systolic_bp if vitals else '--' }}/{{ vitals.diastolic_bp if vitals else '--' }}</span>
+                <span class="text-muted small">mmHg</span>
+            </div>
+            <p class="small text-muted mb-0">
+                {% if vitals and vitals.systolic_bp >= 140 %}
+                    <span class="text-danger fw-bold"><i class="bi bi-arrow-up-circle"></i> High BP recorded</span>
+                {% elif vitals %}
+                    <span class="text-success fw-bold"><i class="bi bi-check-circle"></i> Normal range</span>
+                {% else %}
+                    Awaiting vitals input
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Blood Sugar & Pulse Widget -->
+    <div class="col-md-4">
+        <div class="stat-card h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted fw-semibold">Glucose & Pulse</span>
+                <span class="stat-icon bg-success bg-opacity-10 text-success"><i class="bi bi-activity"></i></span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted d-block">Blood Sugar</small>
+                    <span class="fs-4 fw-bold text-dark">{{ vitals.blood_sugar if vitals else '--' }}</span> <small class="text-muted">mg/dL</small>
+                </div>
+                <div class="border-start ps-3">
+                    <small class="text-muted d-block">Pulse Rate</small>
+                    <span class="fs-4 fw-bold text-dark">{{ vitals.pulse_rate if vitals else '--' }}</span> <small class="text-muted">bpm</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts & Medicine Schedule -->
+<div class="row g-4 mb-4">
+    <!-- Vitals Trend Chart -->
+    <div class="col-lg-7">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-graph-up text-primary me-2"></i> Health Vitals Telemetry</h5>
+                <a href="{{ url_for('elder.vitals') }}" class="btn btn-sm btn-outline-primary rounded-pill">Add Record</a>
+            </div>
+            <div class="card-custom-body">
+                <canvas id="vitalsChart" height="220"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Medicine Reminders -->
+    <div class="col-lg-5">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-capsule-pill text-primary me-2"></i> Today's Medicine</h5>
+                <a href="{{ url_for('elder.medicines') }}" class="btn btn-sm btn-outline-primary rounded-pill">Manage</a>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if reminders %}
+                <ul class="list-group list-group-flush">
+                    {% for med in reminders %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <div>
+                            <div class="fw-bold text-dark">{{ med.medicine_name }}</div>
+                            <small class="text-muted"><i class="bi bi-clock me-1"></i> {{ med.schedule_time }} &bull; {{ med.dosage }}</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            {% if med.last_status == 'Taken' %}
+                                <span class="badge bg-success" data-med-status-badge="{{ med.id }}"><i class="bi bi-check2"></i> Taken</span>
+                            {% elif med.last_status == 'Due' %}
+                                <span class="badge bg-danger animate__animated animate__pulse animate__infinite" data-med-status-badge="{{ med.id }}"><i class="bi bi-exclamation-circle"></i> Due Now</span>
+                            {% elif med.last_status == 'Missed' %}
+                                <span class="badge bg-danger" data-med-status-badge="{{ med.id }}"><i class="bi bi-x-circle"></i> Missed</span>
+                            {% else %}
+                                <span class="badge bg-secondary" data-med-status-badge="{{ med.id }}">Pending</span>
+                            {% endif %}
+                            {% if med.last_status != 'Taken' %}
+                                <form method="POST" action="{{ url_for('elder.mark_medicine_status', reminder_id=med.id) }}" class="d-inline">
+                                    <input type="hidden" name="status" value="Taken">
+                                    <button class="btn btn-sm btn-outline-success rounded-pill">Take</button>
+                                </form>
+                            {% endif %}
+                            <a href="{{ url_for('elder.medicines') }}" class="btn btn-sm btn-outline-primary rounded-circle" title="AI OCR Scan">
+                                <i class="bi bi-camera"></i>
+                            </a>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">
+                    <i class="bi bi-check2-circle fs-2 text-success d-block mb-2"></i>
+                    No scheduled medicines configured.
+                    <div class="mt-2">
+                        <a href="{{ url_for('elder.medicines') }}" class="btn btn-sm btn-primary rounded-pill">Add Medicine</a>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Liveness & Recent Alerts Row -->
+<div class="row g-4">
+    <!-- Quick Liveness Monitor Launch -->
+    <div class="col-lg-6">
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-camera-video text-primary me-2"></i> OpenCV Liveness & Fall Safeguard</h5>
+                <a href="{{ url_for('elder.liveness') }}" class="btn btn-sm btn-primary rounded-pill">Open Full Monitor</a>
+            </div>
+            <div class="card-custom-body text-center p-4">
+                <i class="bi bi-person-bounding-box fs-1 text-primary mb-3 d-block"></i>
+                <h6 class="fw-bold">Real-time Presence & Inactivity Watch</h6>
+                <p class="text-muted small">
+                    GuardianCare tracks your presence directly inside your browser using OpenCV. In the event of prolonged absence, falls, or sudden inactivity, your family is instantly notified.
+                </p>
+                <a href="{{ url_for('elder.liveness') }}" class="btn btn-outline-primary rounded-pill px-4">
+                    <i class="bi bi-play-circle me-1"></i> Start Liveness Camera
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Alerts History -->
+    <div class="col-lg-6">
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-bell text-danger me-2"></i> Recent Emergency Alerts</h5>
+                <a href="{{ url_for('elder.alerts') }}" class="btn btn-sm btn-outline-secondary rounded-pill">View All</a>
+            </div>
+            <div class="card-custom-body p-0">
+                {% if alerts %}
+                <ul class="list-group list-group-flush">
+                    {% for a in alerts %}
+                    <li class="list-group-item p-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge {% if a.severity == 'Critical' %}bg-danger{% else %}bg-warning text-dark{% endif %} me-2">
+                                {{ a.alert_type }}
+                            </span>
+                            <span class="text-dark fw-semibold">{{ a.message }}</span>
+                            <div class="text-muted small mt-1">{{ a.created_at }}</div>
+                        </div>
+                        <span class="badge {% if a.status == 'Active' %}bg-danger{% elif a.status == 'Acknowledged' %}bg-info{% else %}bg-success{% endif %}">
+                            {{ a.status }}
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="p-4 text-center text-muted">
+                    <i class="bi bi-shield-check fs-2 text-success d-block mb-2"></i>
+                    No recent emergency alerts! System is safe.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // 1. Chart.js Vitals Graph
+    const ctx = document.getElementById('vitalsChart');
+    if (ctx) {
+        fetch("{{ url_for('elder.vitals_chart_data') }}")
+        .then(r => r.json())
+        .then(data => {
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels.length ? data.labels : ['Sample 1', 'Sample 2', 'Sample 3'],
+                    datasets: [
+                        {
+                            label: 'Systolic BP',
+                            data: data.systolic.length ? data.systolic : [120, 125, 122],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Diastolic BP',
+                            data: data.diastolic.length ? data.diastolic : [80, 82, 80],
+                            borderColor: '#f97316',
+                            borderDash: [5, 5],
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Blood Sugar (mg/dL)',
+                            data: data.sugar.length ? data.sugar : [100, 110, 105],
+                            borderColor: '#8b5cf6',
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Pulse (bpm)',
+                            data: data.pulse.length ? data.pulse : [72, 75, 71],
+                            borderColor: '#10b981',
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+        });
+    }
+
+    // 2. Dash SOS Button
+    document.getElementById('dashSosBtn').addEventListener('click', () => {
+        const modal = new bootstrap.Modal(document.getElementById('sosModal'));
+        modal.show();
+    });
+
+    // 3. Browser Speech Recognition for Voice Emergency Detection
+    (function initVoiceDistressGuard() {
+        let voiceRecognition = null;
+        let isVoiceListening = false;
+        let autoVoiceRestart = false;
+        let voiceRestartTimer = null;
+        let hasVoiceAlertFired = false;
+
+        const voiceWaveIndicator = document.getElementById('voiceWaveIndicator');
+        const voiceStatusBadge = document.getElementById('voiceStatusBadge');
+        const voiceToggleBtn = document.getElementById('toggleVoiceBtn');
+        const voiceTranscriptDisplay = document.getElementById('transcriptDisplay');
+        const recentAlertsContainer = document.querySelector('.card-custom-body.p-0 ul.list-group');
+
+        // Distress keywords
+        const DISTRESS_KEYWORDS = ['help', 'emergency', 'save me', 'doctor', 'pain'];
+
+        // Request browser Notification permission
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+        }
+
+        function showBrowserNotification(title, message) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    new Notification(title, {
+                        body: message,
+                        icon: '/static/favicon.ico'
+                    });
+                } catch (e) {
+                    console.warn('Browser notification error:', e);
+                }
+            }
+        }
+
+        function appendAlertToUI(alertObj) {
+            if (!recentAlertsContainer) return;
+            const emptyMsg = recentAlertsContainer.parentElement.querySelector('.p-4.text-center');
+            if (emptyMsg) emptyMsg.remove();
+
+            const li = document.createElement('li');
+            li.className = 'list-group-item p-3 d-flex justify-content-between align-items-center bg-danger bg-opacity-10 border-danger';
+            li.innerHTML = `
+                <div>
+                    <span class="badge bg-danger me-2">${alertObj.alert_type || 'Voice Emergency'}</span>
+                    <span class="text-dark fw-bold">${alertObj.message}</span>
+                    <div class="text-muted small mt-1">Just now</div>
+                </div>
+                <span class="badge bg-danger">Active</span>
+            `;
+            recentAlertsContainer.prepend(li);
+        }
+
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRec) {
+            if (voiceTranscriptDisplay) voiceTranscriptDisplay.innerText = 'Speech recognition not supported in this browser. Please use Chrome or Edge.';
+            if (voiceStatusBadge) {
+                voiceStatusBadge.className = 'badge bg-secondary mb-2';
+                voiceStatusBadge.innerText = 'Browser Not Supported';
+            }
+            if (voiceToggleBtn) {
+                voiceToggleBtn.disabled = true;
+                voiceToggleBtn.title = 'Please use Google Chrome or Microsoft Edge';
+            }
+            return;
+        }
+
+        function setupSpeechEngine() {
+            if (voiceRecognition) {
+                try { voiceRecognition.abort(); } catch(e){}
+            }
+            voiceRecognition = new SpeechRec();
+            voiceRecognition.continuous = true;
+            voiceRecognition.interimResults = true;
+            voiceRecognition.maxAlternatives = 1;
+            voiceRecognition.lang = 'en-US';
+
+            voiceRecognition.onstart = () => {
+                isVoiceListening = true;
+                hasVoiceAlertFired = false;
+                if (voiceWaveIndicator) voiceWaveIndicator.classList.add('listening');
+                if (voiceStatusBadge) {
+                    voiceStatusBadge.className = 'badge bg-success text-white mb-2 shadow-sm';
+                    voiceStatusBadge.innerText = 'Listening Active';
+                }
+                if (voiceToggleBtn) {
+                    voiceToggleBtn.innerHTML = '<i class="bi bi-stop-circle"></i> Stop Voice Detection';
+                    voiceToggleBtn.classList.remove('btn-outline-light');
+                    voiceToggleBtn.classList.add('btn-warning', 'text-dark', 'fw-bold');
+                }
+                if (voiceTranscriptDisplay) {
+                    voiceTranscriptDisplay.innerText = '🎤 Listening... Say "Help", "Emergency", "Save Me", "Doctor", or "Pain"';
+                }
+            };
+
+            voiceRecognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const phrase = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += phrase + ' ';
+                    } else {
+                        interimTranscript += phrase;
+                    }
+                }
+
+                const currentSpoken = (finalTranscript + interimTranscript).trim();
+                if (currentSpoken && voiceTranscriptDisplay) {
+                    voiceTranscriptDisplay.innerHTML = `Heard: <strong class="text-white">"${currentSpoken}"</strong>`;
+                }
+
+                const speechToAnalyze = currentSpoken.toLowerCase();
+                const matchedKeyword = DISTRESS_KEYWORDS.find(kw => speechToAnalyze.includes(kw));
+
+                if (matchedKeyword && !hasVoiceAlertFired) {
+                    hasVoiceAlertFired = true;
+                    if (voiceTranscriptDisplay) {
+                        voiceTranscriptDisplay.innerHTML = `🚨 <strong class="text-warning">Distress keyword "${matchedKeyword}" detected! Dispatching...</strong>`;
+                    }
+                    if (voiceStatusBadge) {
+                        voiceStatusBadge.className = 'badge bg-danger text-white mb-2';
+                        voiceStatusBadge.innerText = '🚨 Emergency Triggered';
+                    }
+
+                    fetch("{{ url_for('elder.voice_emergency') }}", {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ transcript: currentSpoken })
+                    })
+                    .then(r => r.json())
+                    .then(res => {
+                        if (res.is_emergency) {
+                            showBrowserNotification(
+                                'GuardianCare AI - Voice Distress Alert',
+                                `Emergency distress detected: "${matchedKeyword.toUpperCase()}" spoken. Alert created and caregivers notified!`
+                            );
+                            appendAlertToUI({
+                                alert_type: 'Voice Emergency',
+                                message: res.message
+                            });
+                            alert("🚨 EMERGENCY VOICE ALARM DISPATCHED!\n" + res.message);
+                        }
+                    })
+                    .catch(err => {
+                        console.error("Voice emergency alert failed:", err);
+                    })
+                    .finally(() => {
+                        setTimeout(() => { hasVoiceAlertFired = false; }, 4000);
+                    });
+                }
+            };
+
+            voiceRecognition.onerror = (e) => {
+                console.warn("Speech recognition error:", e.error);
+                if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                    autoVoiceRestart = false;
+                    isVoiceListening = false;
+                    if (voiceWaveIndicator) voiceWaveIndicator.classList.remove('listening');
+                    if (voiceStatusBadge) {
+                        voiceStatusBadge.className = 'badge bg-danger text-white mb-2';
+                        voiceStatusBadge.innerText = 'Microphone Access Denied';
+                    }
+                    if (voiceToggleBtn) {
+                        voiceToggleBtn.innerHTML = '<i class="bi bi-mic-mute"></i> Mic Blocked';
+                        voiceToggleBtn.classList.remove('btn-warning');
+                        voiceToggleBtn.classList.add('btn-outline-danger');
+                    }
+                    if (voiceTranscriptDisplay) {
+                        voiceTranscriptDisplay.innerText = 'Microphone permission blocked. Please allow microphone access in browser settings.';
+                    }
+                    alert("Microphone Permission Required: Please allow microphone access in your browser address bar to use Voice Distress Guard.");
+                } else if (e.error === 'no-speech') {
+                    // Normal quiet timeout; continuous listener will restart if autoVoiceRestart is true
+                } else if (e.error === 'network') {
+                    if (voiceTranscriptDisplay) voiceTranscriptDisplay.innerText = 'Speech recognition network notice. Reconnecting...';
+                }
+            };
+
+            voiceRecognition.onend = () => {
+                isVoiceListening = false;
+                if (autoVoiceRestart) {
+                    clearTimeout(voiceRestartTimer);
+                    voiceRestartTimer = setTimeout(() => {
+                        if (autoVoiceRestart) {
+                            try {
+                                voiceRecognition.start();
+                            } catch (err) {
+                                console.warn("Restart error, re-initializing:", err);
+                                setupSpeechEngine();
+                                try { voiceRecognition.start(); } catch(e){}
+                            }
+                        }
+                    }, 400);
+                } else {
+                    if (voiceWaveIndicator) voiceWaveIndicator.classList.remove('listening');
+                    if (voiceStatusBadge) {
+                        voiceStatusBadge.className = 'badge bg-light text-dark mb-2';
+                        voiceStatusBadge.innerText = 'Listening Inactive';
+                    }
+                    if (voiceToggleBtn) {
+                        voiceToggleBtn.innerHTML = '<i class="bi bi-broadcast"></i> Start Voice Detection';
+                        voiceToggleBtn.classList.remove('btn-warning');
+                        voiceToggleBtn.classList.add('btn-outline-light');
+                    }
+                    if (voiceTranscriptDisplay) {
+                        voiceTranscriptDisplay.innerText = 'Click to start speech listener';
+                    }
+                }
+            };
+        }
+
+        setupSpeechEngine();
+
+        if (voiceToggleBtn) {
+            voiceToggleBtn.addEventListener('click', async () => {
+                if (isVoiceListening || autoVoiceRestart) {
+                    autoVoiceRestart = false;
+                    isVoiceListening = false;
+                    clearTimeout(voiceRestartTimer);
+                    try {
+                        voiceRecognition.stop();
+                    } catch(e){}
+                    if (voiceWaveIndicator) voiceWaveIndicator.classList.remove('listening');
+                    if (voiceStatusBadge) {
+                        voiceStatusBadge.className = 'badge bg-light text-dark mb-2';
+                        voiceStatusBadge.innerText = 'Listening Inactive';
+                    }
+                    voiceToggleBtn.innerHTML = '<i class="bi bi-broadcast"></i> Start Voice Detection';
+                    voiceToggleBtn.classList.remove('btn-warning');
+                    voiceToggleBtn.classList.add('btn-outline-light');
+                    if (voiceTranscriptDisplay) voiceTranscriptDisplay.innerText = 'Click to start speech listener';
+                } else {
+                    try {
+                        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                            stream.getTracks().forEach(track => track.stop());
+                        }
+                    } catch (micErr) {
+                        console.error("Microphone permission error:", micErr);
+                        if (voiceStatusBadge) {
+                            voiceStatusBadge.className = 'badge bg-danger text-white mb-2';
+                            voiceStatusBadge.innerText = 'Microphone Access Denied';
+                        }
+                        if (voiceTranscriptDisplay) {
+                            voiceTranscriptDisplay.innerText = 'Microphone permission denied: ' + micErr.message;
+                        }
+                        alert("Microphone permission was denied. Please allow microphone access in your browser to activate voice emergency detection.");
+                        return;
+                    }
+
+                    autoVoiceRestart = true;
+                    if (voiceStatusBadge) {
+                        voiceStatusBadge.className = 'badge bg-info text-white mb-2';
+                        voiceStatusBadge.innerText = 'Starting Microphone...';
+                    }
+                    try {
+                        voiceRecognition.start();
+                    } catch (e) {
+                        console.warn("Recognition start call threw, re-initializing:", e);
+                        setupSpeechEngine();
+                        try {
+                            voiceRecognition.start();
+                        } catch (startErr) {
+                            console.error("Recognition failed to start:", startErr);
+                            autoVoiceRestart = false;
+                            if (voiceStatusBadge) {
+                                voiceStatusBadge.className = 'badge bg-danger text-white mb-2';
+                                voiceStatusBadge.innerText = 'Error Starting';
+                            }
+                            if (voiceTranscriptDisplay) voiceTranscriptDisplay.innerText = 'Error starting speech engine: ' + startErr.message;
+                        }
+                    }
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

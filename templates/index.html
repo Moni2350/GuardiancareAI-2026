@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GuardianCare AI - Intelligent Elderly Care and Emergency Monitoring</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .hero-section {
+            background: linear-gradient(135deg, #4c1d95 0%, #6b21a8 50%, #9333ea 100%);
+            color: #ffffff;
+            padding: 5rem 0;
+            border-radius: 0 0 40px 40px;
+        }
+        .feature-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 2rem;
+            transition: all 0.3s ease;
+            background: #ffffff;
+            height: 100%;
+        }
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 28px rgba(107, 33, 168, 0.12);
+            border-color: #d8b4fe;
+        }
+        .feature-icon-box {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            background: #f3e8ff;
+            color: #6b21a8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.75rem;
+            margin-bottom: 1.25rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark py-3" style="background-color: #2e1065 !important;">
+        <div class="container">
+            <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
+                <i class="bi bi-shield-heart-fill text-warning fs-3"></i>
+                <span>GuardianCare <span class="badge bg-primary">AI</span></span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-warning navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse justify-content-end" id="navbarNav">
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light px-4">Sign In</a>
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-warning px-4 fw-semibold text-dark">Get Started</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero-section text-center">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-9">
+                    <span class="badge bg-light text-dark px-3 py-2 rounded-pill fw-semibold mb-3">
+                        <i class="bi bi-cpu-fill text-primary me-1"></i> Next-Gen Geriatric AI Safety Platform
+                    </span>
+                    <h1 class="display-4 fw-extrabold mb-3 text-white">Intelligent Elderly Care & Rapid Emergency Response</h1>
+                    <p class="lead mb-4 text-light opacity-90">
+                        Protecting senior citizens with real-time AI computer vision liveness checks, voice distress triggers, instant medicine packaging OCR verification, and clinical health risk predictions.
+                    </p>
+                    <div class="d-flex justify-content-center gap-3 flex-wrap">
+                        <a href="{{ url_for('auth.register') }}" class="btn btn-warning btn-lg px-4 py-3 fw-bold text-dark shadow">
+                            <i class="bi bi-person-plus-fill me-2"></i> Register Senior / Caregiver
+                        </a>
+                        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4 py-3 fw-bold">
+                            <i class="bi bi-box-arrow-in-right me-2"></i> Access Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Key AI Features -->
+    <section class="py-5">
+        <div class="container py-4">
+            <div class="text-center mb-5">
+                <h2 class="fw-bold text-dark">Empowering Independence Through Smart AI</h2>
+                <p class="text-muted">Designed specifically with accessibility, ease-of-use, and senior safety at its core.</p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-icon-box">
+                            <i class="bi bi-mic-fill"></i>
+                        </div>
+                        <h5 class="fw-bold">Voice Emergency Detection</h5>
+                        <p class="text-muted">Continuous acoustic recognition listening for distress keywords ("Help", "Emergency", "Save Me", "Pain", "Doctor") with automated caregiver dispatch.</p>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-icon-box">
+                            <i class="bi bi-camera-video-fill"></i>
+                        </div>
+                        <h5 class="fw-bold">Webcam Liveness & Fall Safety</h5>
+                        <p class="text-muted">In-browser OpenCV face presence tracking. Automatically flags prolonged absence or sudden inactivity to prevent unattended falls.</p>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-icon-box">
+                            <i class="bi bi-capsule-pill"></i>
+                        </div>
+                        <h5 class="fw-bold">AI Medicine Packaging OCR</h5>
+                        <p class="text-muted">Elderly citizens scan tablet blister packs or bottles. AI cross-checks against scheduled doses to catch wrong medications before ingestion.</p>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-icon-box">
+                            <i class="bi bi-heart-pulse-fill"></i>
+                        </div>
+                        <h5 class="fw-bold">Clinical Vitals Risk Predictor</h5>
+                        <p class="text-muted">Tracks BP, blood sugar, and pulse rate with multi-parameter AI scoring to calculate Low, Medium, or High cardiovascular and diabetic risks.</p>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-icon-box">
+                            <i class="bi bi-broadcast-pin"></i>
+                        </div>
+                        <h5 class="fw-bold">One-Touch Emergency SOS</h5>
+                        <p class="text-muted">Prominent high-contrast SOS button triggers immediate visual alerts, sound sirens, and asynchronous email blasts to family caregivers.</p>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="feature-card">
+                        <div class="feature-icon-box">
+                            <i class="bi bi-people-fill"></i>
+                        </div>
+                        <h5 class="fw-bold">Caregiver Adherence Portal</h5>
+                        <p class="text-muted">Family members monitor adherence, review daily vitals trends via Chart.js, acknowledge emergencies, and manage schedules remotely.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-4 bg-light border-top text-center text-muted">
+        <div class="container">
+            <p class="mb-1">&copy; 2026 GuardianCare AI – Intelligent Elderly Care and Emergency Monitoring System.</p>
+            <p class="small mb-0">Production Ready &bull; HTTPS & Camera Compatible &bull; Render / Railway / VPS</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

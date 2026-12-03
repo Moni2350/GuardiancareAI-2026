@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Elder Profile & Contacts - GuardianCare AI{% endblock %}
+{% block page_title %}Senior Profile & Emergency Contacts{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card-custom">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-person-gear text-primary me-2"></i> Update Personal & Medical Information</h5>
+            </div>
+            <div class="card-custom-body">
+                <form method="POST" action="{{ url_for('elder.profile') }}">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-secondary">Full Name</label>
+                            <input type="text" name="name" class="form-control" value="{{ user.name }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-secondary">Email Address (Read-only)</label>
+                            <input type="email" class="form-control" value="{{ user.email }}" disabled>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold text-secondary">Age</label>
+                            <input type="number" name="age" class="form-control" value="{{ user.age or 68 }}" min="40" max="120" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold text-secondary">Gender</label>
+                            <select name="gender" class="form-select">
+                                <option value="Male" {% if user.gender == 'Male' %}selected{% endif %}>Male</option>
+                                <option value="Female" {% if user.gender == 'Female' %}selected{% endif %}>Female</option>
+                                <option value="Other" {% if user.gender == 'Other' %}selected{% endif %}>Other</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold text-secondary">Blood Group</label>
+                            <input type="text" name="blood_group" class="form-control" value="{{ user.blood_group or 'O+' }}">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-secondary">Personal Phone</label>
+                            <input type="tel" name="phone" class="form-control" value="{{ user.phone or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold text-secondary">Home Address</label>
+                            <input type="text" name="address" class="form-control" value="{{ user.address or '' }}">
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-telephone-plus text-danger me-2"></i> Primary Emergency Contact</h6>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold text-secondary">Contact Name</label>
+                            <input type="text" name="emergency_contact_name" class="form-control" value="{{ user.emergency_contact_name or '' }}" placeholder="e.g. John Doe">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold text-secondary">Contact Phone</label>
+                            <input type="tel" name="emergency_contact_phone" class="form-control" value="{{ user.emergency_contact_phone or '' }}" placeholder="+1 555-0192">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold text-secondary">Relationship</label>
+                            <input type="text" name="emergency_contact_relation" class="form-control" value="{{ user.emergency_contact_relation or '' }}" placeholder="Son / Daughter / Doctor">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary">Assigned Caregiver Portal User</label>
+                        <select name="primary_caregiver_id" class="form-select">
+                            <option value="">-- Select Registered Caregiver --</option>
+                            {% for cg in caregivers %}
+                            <option value="{{ cg.id }}" {% if user.primary_caregiver_id == cg.id %}selected{% endif %}>
+                                {{ cg.name }} ({{ cg.email }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Linking a caregiver enables them to receive instant SOS alert emails and monitor health updates.</small>
+                    </div>
+
+                    <hr class="my-4">
+                    <h6 class="fw-bold text-dark mb-3"><i class="bi bi-file-medical text-primary me-2"></i> Medical Details & Safeguard Settings</h6>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary">Medical History</label>
+                        <textarea name="medical_history" class="form-control" rows="2" placeholder="e.g. Type-2 Diabetes, Hypertension...">{{ user.medical_history or '' }}</textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-secondary">Known Drug Allergies</label>
+                        <input type="text" name="allergies" class="form-control" value="{{ user.allergies or '' }}" placeholder="e.g. Penicillin, Sulfa drugs">
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold text-secondary">Liveness Inactivity Alarm Timeout (Seconds)</label>
+                        <input type="number" name="liveness_timeout_sec" class="form-control" value="{{ user.liveness_timeout_sec or 30 }}" min="10" max="300">
+                        <small class="text-muted">Triggers emergency alerts if no face/movement is detected by webcam after this duration.</small>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary px-4 py-2 fw-bold rounded-3" style="background-color: #6b21a8; border-color: #6b21a8;">
+                        Save Profile Changes
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Info Cards -->
+    <div class="col-lg-4">
+        <div class="stat-card mb-4 text-center">
+            <div class="rounded-circle bg-primary bg-opacity-10 text-primary mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 80px; height: 80px; font-size: 2.5rem;">
+                <i class="bi bi-person"></i>
+            </div>
+            <h5 class="fw-bold mb-1">{{ user.name }}</h5>
+            <span class="badge bg-primary text-white mb-3">Senior Care Member</span>
+            <div class="text-start border-top pt-3 small">
+                <p class="mb-2"><strong>Blood Group:</strong> {{ user.blood_group or 'O+' }}</p>
+                <p class="mb-2"><strong>Age:</strong> {{ user.age or 68 }} years old</p>
+                <p class="mb-0"><strong>Emergency Hotline:</strong> {{ user.emergency_contact_phone or 'Not configured' }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

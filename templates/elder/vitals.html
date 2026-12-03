@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Health Vitals & Risk Prediction - GuardianCare AI{% endblock %}
+{% block page_title %}Health Vitals Telemetry & AI Risk Analysis{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Log Vitals Form -->
+    <div class="col-lg-5">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-pencil-square text-primary me-2"></i> Log Daily Health Vitals</h5>
+            </div>
+            <div class="card-custom-body">
+                <form method="POST" action="{{ url_for('elder.vitals') }}">
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold text-secondary">Systolic BP (mmHg)</label>
+                            <input type="number" name="systolic_bp" class="form-control" value="120" min="50" max="250" required>
+                            <small class="text-muted">Target: &lt; 120</small>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold text-secondary">Diastolic BP (mmHg)</label>
+                            <input type="number" name="diastolic_bp" class="form-control" value="80" min="30" max="150" required>
+                            <small class="text-muted">Target: &lt; 80</small>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold text-secondary">Blood Sugar (mg/dL)</label>
+                            <input type="number" step="0.1" name="blood_sugar" class="form-control" value="95" min="30" max="500" required>
+                            <small class="text-muted">Fasting / Normal: 70-130</small>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold text-secondary">Pulse Rate (bpm)</label>
+                            <input type="number" name="pulse_rate" class="form-control" value="72" min="30" max="220" required>
+                            <small class="text-muted">Normal: 60-100</small>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold text-secondary">Symptoms / Notes (Optional)</label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="e.g. Mild headache, took afternoon nap..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 rounded-3 fw-bold shadow-sm" style="background-color: #6b21a8; border-color: #6b21a8;">
+                        <i class="bi bi-check2-circle me-1"></i> Submit & Run AI Risk Assessment
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Chart Telemetry -->
+    <div class="col-lg-7">
+        <div class="card-custom h-100">
+            <div class="card-custom-header">
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-graph-up-arrow text-primary me-2"></i> Multi-parameter Vitals Trend</h5>
+            </div>
+            <div class="card-custom-body">
+                <canvas id="detailedVitalsChart" height="260"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- History Table -->
+<div class="card-custom">
+    <div class="card-custom-header">
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history text-primary me-2"></i> Historical Health Vitals Logs</h5>
+    </div>
+    <div class="card-custom-body p-0">
+        {% if records %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date & Time</th>
+                        <th>Blood Pressure</th>
+                        <th>Blood Sugar</th>
+                        <th>Pulse Rate</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td class="fw-semibold text-dark">{{ r.recorded_at }}</td>
+                        <td>
+                            <span class="badge {% if r.systolic_bp >= 140 %}bg-danger{% else %}bg-secondary{% endif %}">
+                                {{ r.systolic_bp }} / {{ r.diastolic_bp }} mmHg
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge {% if r.blood_sugar >= 180 or r.blood_sugar < 70 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ r.blood_sugar }} mg/dL
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge {% if r.pulse_rate > 100 or r.pulse_rate < 55 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ r.pulse_rate }} bpm
+                            </span>
+                        </td>
+                        <td class="text-muted small">{{ r.notes or 'None' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-muted">No health logs submitted yet.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const ctx = document.getElementById('detailedVitalsChart');
+    if (ctx) {
+        fetch("{{ url_for('elder.vitals_chart_data') }}")
+        .then(r => r.json())
+        .then(data => {
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [
+                        { label: 'Systolic BP (mmHg)', data: data.systolic, borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.05)', fill: true, tension: 0.3 },
+                        { label: 'Diastolic BP (mmHg)', data: data.diastolic, borderColor: '#f97316', tension: 0.3 },
+                        { label: 'Blood Sugar (mg/dL)', data: data.sugar, borderColor: '#9333ea', tension: 0.3 },
+                        { label: 'Pulse Rate (bpm)', data: data.pulse, borderColor: '#10b981', tension: 0.3 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        });
+    }
+</script>
+{% endblock %}
